@@ -17,9 +17,9 @@ export default function Header() {
         </Link>
 
         {/* Right: Desktop Navigation */}
-        <nav className="hidden items-center gap-6 text-sm md:flex">
+        <nav aria-label="Main navigation" className="hidden items-center gap-6 text-sm md:flex">
           <Link
-            href="#features"
+            href="/#features"
             className="text-muted transition-colors hover:text-foreground"
           >
             Features
@@ -44,6 +44,8 @@ export default function Header() {
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           className="rounded-md p-1.5 text-muted hover:text-foreground md:hidden"
           aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+          aria-expanded={mobileMenuOpen}
+          aria-controls="mobile-navigation"
         >
           {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
@@ -51,10 +53,13 @@ export default function Header() {
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="border-t border-card-border bg-card-bg px-4 py-4 md:hidden">
-          <nav className="flex flex-col gap-3 text-sm">
+        <div
+          id="mobile-navigation"
+          className="border-t border-card-border bg-card-bg px-4 py-4 md:hidden"
+        >
+          <nav aria-label="Mobile navigation" className="flex flex-col gap-3 text-sm">
             <Link
-              href="#features"
+              href="/#features"
               onClick={() => setMobileMenuOpen(false)}
               className="py-1 text-muted hover:text-foreground"
             >

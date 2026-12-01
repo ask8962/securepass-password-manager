@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build --webpack",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:unit": "node --experimental-strip-types --test tests/authValidation.test.ts tests/vaultCrypto.test.ts tests/sessionConfig.test.ts tests/passwordGenerator.test.ts tests/vaultBackup.test.ts",
+    "test:rules": "firebase emulators:exec --only firestore \"node --test tests/firestoreRules.test.mjs\""
   },
   "dependencies": {
     "firebase": "^13.4.0",
