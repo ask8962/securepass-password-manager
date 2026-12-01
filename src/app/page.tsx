@@ -47,8 +47,8 @@ export default function HomePage() {
                   <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted-light text-foreground">
                     <Lock className="h-5 w-5 text-accent" />
                   </div>
-                  <span className="rounded-full bg-muted-light px-2.5 py-0.5 text-[11px] font-medium text-muted">
-                    Coming Soon
+                  <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
+                    Available
                   </span>
                 </div>
                 <h3 className="text-base font-semibold text-foreground">
@@ -57,6 +57,15 @@ export default function HomePage() {
                 <p className="mt-2 text-sm text-muted">
                   Keep your passwords organized and encrypted in one place.
                 </p>
+                <div className="mt-4 pt-2">
+                  <Link
+                    href="/dashboard/vault"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
+                  >
+                    <span>Open vault</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
               </div>
 
               {/* Feature 2 */}

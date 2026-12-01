@@ -1,147 +1,179 @@
-# SecurePass — Secure Password Manager with 2FA
+# SecurePass — Zero-Knowledge Encrypted Password Manager
 
-<div align="center">
+**SecurePass** is a full-stack web password manager built with Next.js, TypeScript, Firebase Authentication, Cloud Firestore, and the browser Web Crypto API. Credentials are encrypted client-side with `AES-256-GCM` before leaving the browser, protected by a separate Vault Master Passphrase (`PBKDF2-HMAC-SHA256`, `600,000` iterations) and strict per-UID Firestore Security Rules.
 
-🔐 **SecurePass**
-
-A web-based password manager prototype with Two-Factor Authentication (2FA) architecture.
-
-**B.Tech CSE Final Year Project · Group G195 · GLA University, Mathura**
-
-</div>
+**Academic Context:** B.Tech CSE Final Year Project · **Group G195** · **GLA University, Mathura**  
+**Repository:** https://github.com/ask8962/securepass-password-manager · **Active Branch:** `feature/securepass-v2`
 
 ---
 
-## About
+## Implemented vs Planned Features
 
-SecurePass is a final-year B.Tech Computer Science academic project designed to demonstrate strong random password generation, managed authentication, client-side Web Crypto encryption, and planned Time-Based One-Time Password (TOTP) two-factor authentication.
+### Implemented Features
+- **Clean Light-Mode UI:** Minimal `#FAFAFA` / `#FFFFFF` responsive design across homepage (`/`), auth pages (`/login`, `/register`), public password generator (`/generator`), and dashboard views (`/dashboard`, `/dashboard/vault`, `/dashboard/security`, `/dashboard/settings`, `/dashboard/crypto-demo`).
+- **Firebase Authentication:** Email/Password registration & sign-in, `displayName` persistence, verification email flow (`sendEmailVerification`), login password reset (`sendPasswordResetEmail`), and `onAuthStateChanged` session cleanup.
+- **Google Sign-In Integration (Live Browser Pending):** Official Firebase `GoogleAuthProvider` + `signInWithPopup` on `/login` and `/register`, plus verified-only `linkWithPopup` in Settings. Google login never bypasses or auto-unlocks the vault. *(Code & unit/SSR tested; live Chrome OAuth test against `pass-c6c3a` awaits owner Console check & browser testing.)*
+- **Zero-Knowledge Encrypted Vault:** 256-bit random Data Encryption Key (DEK) wrapped by a Master Passphrase-derived Key Encryption Key (KEK) using `PBKDF2-SHA256` (`600,000` rounds, `128-bit` salt) and `AES-256-GCM` with fresh `96-bit` nonces and UID/itemId AAD binding.
+- **Full Credential CRUD:** Add, search, masked view/reveal, one-click copy, edit (fresh IV), and delete (confirmation modal) stored strictly as ciphertext in Cloud Firestore.
+- **Session & Auto-Lock Controls:** Wall-clock (`Date.now()`) tracking with `60s` vault inactivity auto-lock, `120s` idle logout preceded by a `15s` countdown modal, `900s` absolute session cap, sleep/wakeup checks, and same-browser multi-tab logout sync.
+- **Cryptographic Password Generator:** Uses `crypto.getRandomValues()` with rejection sampling (no modulo bias), Fisher-Yates shuffle, ambiguous character exclusion (`0O1lI`), and heuristic strength meter.
+- **Encrypted Backup & Restore:** Exports/imports `securepass-backup` v2 JSON encrypted with an independent passphrase and non-destructive duplicate handling.
+- **Encryption Lab:** Interactive step-by-step visualization (`/dashboard/crypto-demo`) separated cleanly from the daily password vault.
 
-### Team Members
+### Planned or Blocked Features
+- **Real TOTP Two-Factor Authentication (Blocked):** Official Firebase TOTP MFA (`TotpMultiFactorGenerator`) requires upgrading project `pass-c6c3a` to Firebase Authentication with Identity Platform (`Billing Enabled: No`). Security Center honestly shows **"Prerequisite Pending"** instead of fake frontend OTPs.
+- **Future Additions:** Remote cross-device refresh-token revocation (requires trusted Admin SDK backend), Master Passphrase rotation UI, password breach checking (HIBP k-anonymity), and browser autofill extension (see [`docs/FINAL-PROJECT-2026/16-future-implementation-roadmap.md`](docs/FINAL-PROJECT-2026/16-future-implementation-roadmap.md)).
 
-| # | Name | Role |
-|---|------|------|
-| 1 | Anukalp Gupta | Project integration, architecture, repository management |
-| 2 | Nishant Singh | Frontend UI review and components |
-| 3 | Dileep Bhardwaj | Authentication flows and Firebase testing |
-| 4 | Ayushmaan Gupta | Password generator enhancements and testing |
-| 5 | Utpal Kumar | Testing, documentation review, and encryption demonstration |
+---
 
-## Tech Stack (Actual `package.json`)
+## Interface & Visual Verification Summary
 
-| Layer | Technology | Status |
-|-------|-----------|--------|
-| Frontend | Next.js `16.4.6` (App Router), React `19.3.0`, TypeScript `^5` | Implemented |
-| Styling & Icons | Tailwind CSS `4.3.3` (light minimal theme), Lucide React `^1.78.0` | Implemented |
-| Authentication | Firebase Client SDK `^13.4.0` (Email/Password + `updateProfile`) | Implemented |
-| Encryption Demo | Browser Web Crypto API (`PBKDF2-SHA-256` + `AES-256-GCM` in RAM) | Implemented (In-Memory) |
-| Database | Cloud Firestore (Encrypted Vault CRUD) | Planned |
-| Multi-Factor Auth | TOTP (RFC 6238) | Planned |
-| Backend API | Python FastAPI (proposed in approved synopsis) | Planned |
+Because no binary UI screenshots are checked into this repository yet, actual verified routes follow a consistent minimal white design (`#FAFAFA` canvas, `#FFFFFF` cards, subtle `#2563EB` accents, `1px solid #E5E7EB` borders, Lucide icons):
 
-## Current Status — 25–30% Presentation Prototype
+- **`/` (Homepage):** Clean header (`SecurePass`, `Features`, `Sign In`, `Get Started`), centered hero, 3 feature cards (Vault `Available`, Two-Factor Authentication `Coming Soon`, Generator `Available`), and GitHub attribution footer.
+- **`/login` & `/register`:** Card-centered Email/Password form with inline validation, `"or continue with"` hairline separator, and `"Continue with Google"` button underneath.
+- **`/dashboard/*` (Protected App):** Left navigation sidebar (`Dashboard`, `My Passwords`, `Password Generator`, `Security Center`, `Settings`, `Encryption Lab`) guarded by `VaultGate` (`Create Your Vault` or `Unlock Your Vault`).
 
-✅ Minimal light-themed responsive UI (`#fafafa` background) across 5 routes (`/`, `/login`, `/register`, `/dashboard`, `/generator`)  
-✅ Functional Firebase Email/Password authentication (`/register`, `/login`, session persistence via `onAuthStateChanged`, logout)  
-✅ Registration saves `displayName` to Firebase Auth via `updateProfile()` and displays it on the dashboard  
-✅ Client-side `/dashboard` route protection redirecting unauthenticated users to `/login`  
-✅ Consistent login (`>= 6` chars, preserving existing Firebase accounts) and registration (`>= 8` chars) validation via `src/lib/authValidation.ts`  
-✅ Cryptographically secure Password Generator using `window.crypto.getRandomValues()` initialized on the client without hydration mismatch, including length `4–128`, ambiguous character exclusion (`0, O, 1, l, I`), 7-rule strength meter, and clipboard copy  
-✅ Interactive Local Encryption Demonstration on `/dashboard` using Web Crypto API (`PBKDF2-SHA-256` 100,000 iterations + `AES-256-GCM` with 128-bit salt, 96-bit IV, and authentication tag rejection)
+---
 
-⚠️ **Planned / Not Yet Implemented:**
-- Cloud Firestore encrypted vault storage & multi-entry CRUD (local encryption demo currently runs strictly in browser React state RAM).
-- Real TOTP Two-Factor Authentication (marked `"Coming Soon"` on the UI).
-- Python FastAPI auxiliary backend.
-- Automated unit/E2E test runner (verification currently uses `npx tsc --noEmit`, `npm run lint`, `npm run build`, and manual testing).
+## Technology Stack
 
-## Getting Started
+| Layer | Technology |
+| :--- | :--- |
+| **Framework & Language** | Next.js `16.4.6` (App Router), React `19.3.0`, TypeScript `^5` |
+| **Styling & Icons** | Tailwind CSS `4.3.3`, Lucide React `^1.78.0` |
+| **Authentication** | Firebase Web SDK `^13.4.0` (Email/Password, Google Auth Provider) |
+| **Database & Access Control** | Cloud Firestore, declarative `firestore.rules` |
+| **Cryptography** | Browser native W3C Web Crypto API (`PBKDF2-SHA256`, `AES-256-GCM`, `CSPRNG`) |
+| **Testing** | Node native test runner (`--experimental-strip-types`), Firebase Firestore Emulator |
 
-### Prerequisites
+---
 
-- [Node.js](https://nodejs.org/) v18 or later
-- npm (included with Node.js)
-- Git
+## Architecture Overview
 
-### Installation
+1. **Presentation Layer (`src/app/`, `src/components/`):** App Router pages, minimal UI cards, modals, and `DashboardShell` route guards.
+2. **State & Security Boundaries (`src/context/`):**
+   - `AuthContext`: Firebase user identity (`onAuthStateChanged`), Google OAuth actions, synchronous UID-switch cleanup registry.
+   - `VaultContext`: Volatile in-RAM decrypted credentials and non-extractable `CryptoKey` handle (wiped immediately on `F5`, lock, or logout).
+   - `SessionContext`: Wall-clock timer evaluator and `localStorage` multi-tab logout sync.
+3. **Cryptography & Persistence (`src/lib/`):** `vaultCrypto.ts` (DEK/KEK wrapping, item encryption), `vaultBackup.ts` (portable v2 JSON), `passwordGenerator.ts`, `sessionConfig.ts`, and `vaultService.ts`.
+4. **Cloud Infrastructure:** Firebase Auth issues signed tokens; Cloud Firestore stores only ciphertexts under `users/{uid}/vaultMetadata/config` and `users/{uid}/vaultItems/{itemId}` enforced by `firestore.rules`.
+
+See [`docs/FINAL-PROJECT-2026/04-system-architecture.md`](docs/FINAL-PROJECT-2026/04-system-architecture.md) for system diagrams and trust boundaries.
+
+---
+
+## Local Installation
 
 ```bash
-# Clone the repository
+# 1. Clone the repository and switch to the V2 branch
 git clone https://github.com/ask8962/securepass-password-manager.git
 cd securepass-password-manager
+git checkout feature/securepass-v2
 
-# Install dependencies
+# 2. Install dependencies
 npm install
 
-# Copy environment template and fill in your Firebase Web SDK keys
+# 3. Create your local environment file
 cp .env.example .env.local
+# Fill in your NEXT_PUBLIC_FIREBASE_* values inside .env.local
 
-# Start the development server (must use localhost for Web Crypto API)
+# 4. Run development server (Web Crypto requires localhost or HTTPS)
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser. See [docs/firebase-setup-notes.md](docs/firebase-setup-notes.md) for Firebase project setup instructions.
-
-### Available Commands
-
-| Command | Description |
-|---------|------------|
-| `npm run dev` | Start development server |
-| `npm run build` | Build for production (`next build --webpack`) |
-| `npm run start` | Start production server |
-| `npm run lint` | Run ESLint checks |
-| `npx tsc --noEmit` | Run TypeScript type check |
-
-## Project Structure
-
-```
-securepass/
-├── src/
-│   ├── app/
-│   │   ├── layout.tsx                   # Root layout wrapping children in AuthProvider
-│   │   ├── page.tsx                     # Minimal landing page
-│   │   ├── globals.css                  # Light theme variables & accessibility focus rules
-│   │   ├── login/
-│   │   │   └── page.tsx                 # Firebase Email/Password login page
-│   │   ├── register/
-│   │   │   └── page.tsx                 # Firebase registration + updateProfile(displayName)
-│   │   ├── dashboard/
-│   │   │   └── page.tsx                 # Protected dashboard + AES-256-GCM local demo
-│   │   └── generator/
-│   │       ├── page.tsx                 # Client-only dynamic shell (ssr: false)
-│   │       └── PasswordGeneratorClient.tsx  # CSPRNG password generator
-│   ├── components/
-│   │   ├── Header.tsx                   # Landing page navigation header
-│   │   └── Footer.tsx                   # Page footer
-│   ├── context/
-│   │   └── AuthContext.tsx              # Auth state listener, logout, and refreshUser
-│   └── lib/
-│       ├── firebase.ts                  # Singleton Firebase App & Auth initialization
-│       ├── authValidation.ts            # Shared login/register validation & error messages
-│       └── crypto.ts                    # Web Crypto PBKDF2 + AES-256-GCM helpers
-├── docs/                                # Documentation, presentation prep & test notes
-├── public/                              # Static SVG assets
-├── .env.example                         # Environment template
-├── package.json
-└── tsconfig.json
-```
-
-## Development Roadmap
-
-| Phase / Week | Milestone | Status |
-|--------------|-----------|--------|
-| **Phase 1 (Weeks 1–2 / Current)** | UI foundation, Firebase Email/Password Auth, CSPRNG Generator, Local AES-256-GCM Demo | ✅ Completed |
-| **Phase 2 (Weeks 3–4)** | Firestore encrypted vault CRUD, persistent master key workflow | ⬜ Planned |
-| **Phase 3 (Weeks 5–6)** | TOTP Two-Factor Authentication enrollment & verification, auto-lock | ⬜ Planned |
-| **Phase 4 (Weeks 7–8+)** | Recovery keys, breach/strength audit, FastAPI decision, automated tests | ⬜ Planned |
-
-## Contributing
-
-All team members follow the branch & Pull Request workflow documented in [docs/team-onboarding/contribution-workflow.md](docs/team-onboarding/contribution-workflow.md). Never commit `.env.local` or secrets.
+Open `http://localhost:3000`.
 
 ---
 
-<div align="center">
+## Firebase Setup & Environment Variables
 
-**SecurePass** · Group G195 · GLA University, Mathura
+### Required Environment Variables (`.env.example`)
+Create `.env.local` using these keys (never commit `.env.local` or secret service-account files):
 
-</div>
+- `NEXT_PUBLIC_FIREBASE_API_KEY`
+- `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`
+- `NEXT_PUBLIC_FIREBASE_PROJECT_ID`
+- `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`
+- `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`
+- `NEXT_PUBLIC_FIREBASE_APP_ID`
+- `NEXT_PUBLIC_IDLE_LOGOUT_SECONDS` (default `120`)
+- `NEXT_PUBLIC_MAX_SESSION_SECONDS` (default `900`)
+- `NEXT_PUBLIC_VAULT_AUTOLOCK_SECONDS` (default `60`)
+- `NEXT_PUBLIC_SESSION_WARNING_SECONDS` (default `15`)
+
+> **Public vs Private Note:** `NEXT_PUBLIC_FIREBASE_*` keys identify your Firebase client app publicly to browsers; security is enforced by Firebase Auth ID tokens and server-side `firestore.rules`, never client key secrecy. Firebase Admin private keys are not part of this repository.
+
+### Firebase Console Steps (`pass-c6c3a`)
+1. **Authentication → Sign-in method:** Enable **Email/Password**, and enable **Google** (select a support email and click **Save**).
+2. **Authentication → Settings → Authorized domains:** Confirm `localhost` (plus your production domain if hosted).
+3. **Firestore Database:** Provision Firestore and deploy [`firestore.rules`](firestore.rules):
+   ```bash
+   firebase deploy --only firestore:rules
+   ```
+
+---
+
+## Firestore Security Rules & Session Defaults
+
+- **Ownership Isolation:** `firestore.rules` permits reads/writes strictly when `request.auth != null && request.auth.uid == userId` and denies all unmatched paths (`if false`).
+- **Schema Integrity:** Rejects plaintext credential fields via strict `hasOnly(...)` key lists, bounds PBKDF2 iterations (`100,000–5,000,000`) and ciphertext lengths (`<= 32768`), preserves immutable `createdAt`, and blocks deleting `vaultMetadata/config`.
+- **Session Defaults:** `60s` vault lock (`vaultAutoLockSeconds`), `120s` idle logout (`idleLogoutSeconds`), `15s` warning banner (`warningSeconds`), `900s` absolute session cap (`maxSessionSeconds`), validated safely in [`src/lib/sessionConfig.ts`](src/lib/sessionConfig.ts).
+
+---
+
+## Verification & Test Commands
+
+```bash
+# TypeScript static type checking
+npx tsc --noEmit
+
+# ESLint checks
+npm run lint
+
+# Production bundle verification
+npm run build
+
+# Automated unit tests (Auth validation, Crypto, Session, Generator, Backup)
+npm run test:unit
+
+# Firestore Security Rules verification via Firebase Emulator Suite
+npm run test:rules
+```
+
+---
+
+## Security Limitations & Recovery Reality
+
+- **Forgotten Master Passphrase:** Cannot be recovered by admins or `"Forgot password?"` (which only resets Firebase login). Keep an off-device encrypted JSON backup remembered by passphrase.
+- **Unlocked Device Theft / Local Malware:** Browser encryption protects stored cloud data, not keyloggers, malicious extensions, or snatched unlocked RAM screens. Always lock OS screens and keep extensions clean.
+- **Single-Browser Sign-Out:** Frontend `"Logout This Device"` signs out the active browser profile only; remote refresh-token revocation requires an Admin SDK backend.
+- **Two-Factor Authentication:** Native Firebase TOTP MFA remains blocked pending Identity Platform billing review.
+
+---
+
+## Documentation Suite (`docs/FINAL-PROJECT-2026/`)
+
+Full technical, viva, security-threat, presentation, and testing documentation lives in [`docs/FINAL-PROJECT-2026/README.md`](docs/FINAL-PROJECT-2026/README.md) (`01` through `16`, including a 53-question bilingual viva guide, 5-member presentation scripts, and demo playbook).
+
+---
+
+## Team Details — Group G195 (GLA University, Mathura)
+
+| Member | Focus Area |
+| :--- | :--- |
+| **Anukalp Gupta** | Architecture, cryptography integration, Firestore rules, V2 build & documentation |
+| **Ayushmaan Gupta** | Cryptographic Password Generator enhancements & validation |
+| **Utpal Kumar** | Encryption documentation, backup testing & verification |
+| **Nishant Singh** | Homepage & authentication UI structure and review |
+| **Dileep Bhardwaj** | Authentication flow & manual testing verification |
+
+*(See [`docs/FINAL-PROJECT-2026/14-five-member-presentation.md`](docs/FINAL-PROJECT-2026/14-five-member-presentation.md) for verified Git history and viva breakdown.)*
+
+---
+
+## Contributing
+
+1. Work on a feature branch rather than committing directly to `main`.
+2. Never commit `.env.local`, service-account JSON keys, or test user passphrases.
+3. Run `npx tsc --noEmit`, `npm run lint`, `npm run build`, `npm run test:unit`, and `npm run test:rules` before opening a Pull Request.

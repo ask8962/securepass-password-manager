@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   LayoutDashboard,
   Lock,
+  Unlock,
   KeyRound,
   Shield,
   Settings,
@@ -16,8 +17,13 @@ import {
   Menu,
   X,
   AlertCircle,
+  Mail,
+  RefreshCw,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { useVault } from "@/context/VaultContext";
+import { useSession } from "@/context/SessionContext";
+import { getFirebaseAuthErrorMessage } from "@/lib/authValidation";
 
 interface NavItem {
   href: string;
@@ -57,9 +63,16 @@ export default function DashboardShell({
 }: DashboardShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, loading, isConfigured, logout } = useAuth();
+  const { user, loading, isConfigured, refreshUser, sendVerificationEmail } =
+    useAuth();
+  const { status: vaultStatus, lockVault } = useVault();
+  const { logoutNow } = useSession();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [verifyNotice, setVerifyNotice] = useState<string | null>(null);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
+  const [isSendingVerify, setIsSendingVerify] = useState(false);
+  const [isRefreshingVerify, setIsRefreshingVerify] = useState(false);
 
   useEffect(() => {
     if (!loading && isConfigured && !user) {
@@ -84,10 +97,48 @@ export default function DashboardShell({
     if (isLoggingOut) return;
     setIsLoggingOut(true);
     try {
-      await logout();
-      router.push("/login");
+      await logoutNow();
     } finally {
       setIsLoggingOut(false);
+    }
+  }
+
+  async function handleSendVerification() {
+    setVerifyNotice(null);
+    setVerifyError(null);
+    setIsSendingVerify(true);
+    try {
+      await sendVerificationEmail();
+      setVerifyNotice(
+        "Verification email sent. Check your inbox and click Refresh status once verified."
+      );
+    } catch (err: unknown) {
+      setVerifyError(
+        getFirebaseAuthErrorMessage(
+          err,
+          "Unable to send verification email right now."
+        )
+      );
+    } finally {
+      setIsSendingVerify(false);
+    }
+  }
+
+  async function handleRefreshVerification() {
+    setVerifyNotice(null);
+    setVerifyError(null);
+    setIsRefreshingVerify(true);
+    try {
+      await refreshUser();
+    } catch (err: unknown) {
+      setVerifyError(
+        getFirebaseAuthErrorMessage(
+          err,
+          "Unable to refresh verification status."
+        )
+      );
+    } finally {
+      setIsRefreshingVerify(false);
     }
   }
 
@@ -270,6 +321,17 @@ export default function DashboardShell({
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             {headerActions}
+            {vaultStatus === "unlocked" && (
+              <button
+                type="button"
+                onClick={lockVault}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-card-border bg-white px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted-light"
+                title="Lock Vault"
+              >
+                <Unlock className="h-3.5 w-3.5 text-emerald-600" />
+                <span className="hidden sm:inline">Lock Vault</span>
+              </button>
+            )}
             <Link
               href="/generator"
               className="inline-flex items-center gap-1.5 rounded-lg border border-card-border bg-white px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted-light"
@@ -309,10 +371,57 @@ export default function DashboardShell({
                     </code>{" "}
                     using{" "}
                     <code className="rounded bg-amber-100 px-1 py-0.5 font-mono text-[11px]">
-                      docs/firebase-setup-notes.md
+                      docs/FINAL-PROJECT-2026/06-firebase-and-database.md
                     </code>{" "}
                     to enable real user accounts and cloud vault storage.
                   </p>
+                </div>
+              </div>
+            )}
+
+            {user && !user.emailVerified && (
+              <div className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-2.5">
+                  <Mail className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                  <div>
+                    <p className="font-medium">
+                      Verify your email address ({user.email})
+                    </p>
+                    <p className="mt-0.5 text-amber-800">
+                      Confirm your email so you can recover your login and meet MFA prerequisites.
+                    </p>
+                    {verifyNotice && (
+                      <p className="mt-1 font-medium text-emerald-800">
+                        {verifyNotice}
+                      </p>
+                    )}
+                    {verifyError && (
+                      <p className="mt-1 font-medium text-red-700">
+                        {verifyError}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleSendVerification}
+                    disabled={isSendingVerify}
+                    className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-medium text-amber-900 transition-colors hover:bg-amber-100 disabled:opacity-50"
+                  >
+                    {isSendingVerify ? "Sending..." : "Send verification email"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRefreshVerification}
+                    disabled={isRefreshingVerify}
+                    className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-medium text-amber-900 transition-colors hover:bg-amber-100 disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      className={`h-3 w-3 ${isRefreshingVerify ? "animate-spin" : ""}`}
+                    />
+                    <span>Refresh status</span>
+                  </button>
                 </div>
               </div>
             )}

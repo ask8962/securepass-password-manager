@@ -2,142 +2,33 @@
 
 import { useState, useCallback } from "react";
 import { Copy, Check, RefreshCw } from "lucide-react";
-
-const CHAR_SETS = {
-  uppercase: "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
-  lowercase: "abcdefghijklmnopqrstuvwxyz",
-  numbers: "0123456789",
-  special: "!@#$%^&*()_+-=[]{}|;:,.<>?",
-};
-
-const AMBIGUOUS_CHARS_REGEX = /[0O1lI]/g;
-
-interface GeneratorOptions {
-  uppercase: boolean;
-  lowercase: boolean;
-  numbers: boolean;
-  special: boolean;
-  excludeAmbiguous: boolean;
-}
-
-const DEFAULT_LENGTH = 16;
-const DEFAULT_OPTIONS: GeneratorOptions = {
-  uppercase: true,
-  lowercase: true,
-  numbers: true,
-  special: true,
-  excludeAmbiguous: false,
-};
-
-function createCryptographicPassword(
-  length: number,
-  options: GeneratorOptions
-): { password: string; error: string } {
-  const filterAmbiguous = (str: string) =>
-    options.excludeAmbiguous ? str.replace(AMBIGUOUS_CHARS_REGEX, "") : str;
-
-  const activeSets = {
-    uppercase: filterAmbiguous(CHAR_SETS.uppercase),
-    lowercase: filterAmbiguous(CHAR_SETS.lowercase),
-    numbers: filterAmbiguous(CHAR_SETS.numbers),
-    special: filterAmbiguous(CHAR_SETS.special),
-  };
-
-  let pool = "";
-  if (options.uppercase) pool += activeSets.uppercase;
-  if (options.lowercase) pool += activeSets.lowercase;
-  if (options.numbers) pool += activeSets.numbers;
-  if (options.special) pool += activeSets.special;
-
-  if (pool.length === 0) {
-    return { password: "", error: "Please select at least one character type." };
-  }
-
-  if (length < 4 || length > 128) {
-    return { password: "", error: "Password length must be between 4 and 128." };
-  }
-
-  // Cryptographically secure pseudorandom number generation
-  const array = new Uint32Array(length);
-  window.crypto.getRandomValues(array);
-
-  let result = "";
-  for (let i = 0; i < length; i++) {
-    result += pool[array[i] % pool.length];
-  }
-
-  // Ensure at least one character from each selected set
-  const required: string[] = [];
-  if (options.uppercase && activeSets.uppercase.length > 0) {
-    required.push(activeSets.uppercase);
-  }
-  if (options.lowercase && activeSets.lowercase.length > 0) {
-    required.push(activeSets.lowercase);
-  }
-  if (options.numbers && activeSets.numbers.length > 0) {
-    required.push(activeSets.numbers);
-  }
-  if (options.special && activeSets.special.length > 0) {
-    required.push(activeSets.special);
-  }
-
-  if (required.length <= length) {
-    const positions = new Uint32Array(required.length);
-    window.crypto.getRandomValues(positions);
-    const chars = result.split("");
-    const usedPositions = new Set<number>();
-
-    for (let i = 0; i < required.length; i++) {
-      let pos = positions[i] % length;
-      while (usedPositions.has(pos)) {
-        pos = (pos + 1) % length;
-      }
-      usedPositions.add(pos);
-
-      const charArray = new Uint32Array(1);
-      window.crypto.getRandomValues(charArray);
-      chars[pos] = required[i][charArray[0] % required[i].length];
-    }
-    result = chars.join("");
-  }
-
-  return { password: result, error: "" };
-}
-
-function getStrength(password: string): {
-  label: string;
-  color: string;
-  width: string;
-} {
-  if (!password) return { label: "", color: "", width: "0%" };
-
-  let score = 0;
-  if (password.length >= 10) score++;
-  if (password.length >= 14) score++;
-  if (password.length >= 18) score++;
-  if (/[A-Z]/.test(password)) score++;
-  if (/[a-z]/.test(password)) score++;
-  if (/[0-9]/.test(password)) score++;
-  if (/[^A-Za-z0-9]/.test(password)) score++;
-
-  if (score <= 2) return { label: "Weak", color: "bg-red-500", width: "25%" };
-  if (score <= 4) return { label: "Fair", color: "bg-amber-500", width: "50%" };
-  if (score <= 5) return { label: "Good", color: "bg-blue-600", width: "75%" };
-  return { label: "Strong", color: "bg-emerald-600", width: "100%" };
-}
+import {
+  DEFAULT_GENERATED_PASSWORD_LENGTH,
+  DEFAULT_GENERATOR_OPTIONS,
+  GeneratorOptions,
+  MAX_GENERATED_PASSWORD_LENGTH,
+  MIN_GENERATED_PASSWORD_LENGTH,
+  evaluatePasswordStrength,
+  generateCryptographicPassword,
+} from "@/lib/passwordGenerator";
 
 export default function PasswordGeneratorClient() {
-  const [length, setLength] = useState(DEFAULT_LENGTH);
-  const [options, setOptions] = useState<GeneratorOptions>(DEFAULT_OPTIONS);
+  const [length, setLength] = useState(DEFAULT_GENERATED_PASSWORD_LENGTH);
+  const [options, setOptions] = useState<GeneratorOptions>(
+    DEFAULT_GENERATOR_OPTIONS
+  );
   const [initialResult] = useState(() =>
-    createCryptographicPassword(DEFAULT_LENGTH, DEFAULT_OPTIONS)
+    generateCryptographicPassword(
+      DEFAULT_GENERATED_PASSWORD_LENGTH,
+      DEFAULT_GENERATOR_OPTIONS
+    )
   );
   const [password, setPassword] = useState(initialResult.password);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState(initialResult.error);
 
   const generatePassword = useCallback(() => {
-    const result = createCryptographicPassword(length, options);
+    const result = generateCryptographicPassword(length, options);
     setPassword(result.password);
     setError(result.error);
     setCopied(false);
@@ -158,18 +49,18 @@ export default function PasswordGeneratorClient() {
     setOptions((prev) => ({ ...prev, [key]: !prev[key] }));
   }
 
-  const strength = getStrength(password);
+  const strength = evaluatePasswordStrength(password);
 
   return (
     <>
       {/* Generated Password Box */}
-      <div className="rounded-xl border border-card-border bg-card-bg p-5 shadow-sm">
+      <div className="rounded-xl border border-card-border bg-card-bg p-5 shadow-xs">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex-1 overflow-x-auto py-1 font-mono text-base font-semibold text-foreground sm:text-lg select-all">
+          <div className="flex-1 overflow-x-auto py-1 font-mono text-base font-semibold text-foreground select-all sm:text-lg">
             {password || "No password generated"}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={copyToClipboard}
@@ -191,12 +82,13 @@ export default function PasswordGeneratorClient() {
           </div>
         </div>
 
-        {/* Simple strength indicator */}
         {password && (
           <div className="mt-4 border-t border-card-border pt-3">
             <div className="flex items-center justify-between text-xs">
               <span className="text-muted">Password strength:</span>
-              <span className="font-medium text-foreground">{strength.label}</span>
+              <span className="font-medium text-foreground">
+                {strength.label}
+              </span>
             </div>
             <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted-light">
               <div
@@ -208,7 +100,6 @@ export default function PasswordGeneratorClient() {
         )}
       </div>
 
-      {/* Error Message */}
       {error && (
         <div className="mt-4 rounded-lg bg-red-50 p-3 text-xs text-red-700">
           {error}
@@ -216,8 +107,7 @@ export default function PasswordGeneratorClient() {
       )}
 
       {/* Controls Card */}
-      <div className="mt-6 rounded-xl border border-card-border bg-card-bg p-5 shadow-sm sm:p-6">
-        {/* Slider */}
+      <div className="mt-6 rounded-xl border border-card-border bg-card-bg p-5 shadow-xs sm:p-6">
         <div>
           <div className="flex items-center justify-between text-xs font-medium">
             <label htmlFor="length-slider" className="text-foreground">
@@ -231,20 +121,19 @@ export default function PasswordGeneratorClient() {
           <input
             id="length-slider"
             type="range"
-            min={4}
-            max={128}
+            min={MIN_GENERATED_PASSWORD_LENGTH}
+            max={MAX_GENERATED_PASSWORD_LENGTH}
             value={length}
             onChange={(e) => setLength(Number(e.target.value))}
-            className="mt-3 w-full accent-accent cursor-pointer"
+            className="mt-3 w-full cursor-pointer accent-accent"
           />
 
           <div className="mt-1 flex justify-between text-[11px] text-muted">
-            <span>4</span>
-            <span>128</span>
+            <span>{MIN_GENERATED_PASSWORD_LENGTH}</span>
+            <span>{MAX_GENERATED_PASSWORD_LENGTH}</span>
           </div>
         </div>
 
-        {/* Checkboxes */}
         <div className="mt-6 border-t border-card-border pt-4">
           <span className="block text-xs font-medium text-foreground">
             Character options
@@ -292,7 +181,6 @@ export default function PasswordGeneratorClient() {
           </div>
         </div>
 
-        {/* Generate Button */}
         <div className="mt-6 pt-2">
           <button
             type="button"
