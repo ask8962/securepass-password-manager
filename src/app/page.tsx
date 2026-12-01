@@ -17,7 +17,7 @@ export default function HomePage() {
               Your passwords. One secure place.
             </h1>
             <p className="mx-auto mt-4 max-w-xl text-base text-muted sm:text-lg">
-              Generate strong passwords and manage your credentials with SecurePass.
+              Securely save, organize, and access your passwords.
             </p>
 
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row sm:items-center">
@@ -52,10 +52,10 @@ export default function HomePage() {
                   </span>
                 </div>
                 <h3 className="text-base font-semibold text-foreground">
-                  Secure Password Vault
+                  Password Vault
                 </h3>
                 <p className="mt-2 text-sm text-muted">
-                  Keep your passwords organized in one place.
+                  Keep your passwords organized and encrypted in one place.
                 </p>
               </div>
 
